@@ -93,6 +93,28 @@ a strong `SESSION_SECRET`, and `PUBLIC_BASE_URL` so the admin QR code points at
 the public URL. Sessions are stored in Postgres (`session` table); cookies are
 HTTP-only, same-site lax, secure in production.
 
+### Vercel
+
+`vercel.json` defines a two-service project: `client` (Vite, public on `/*`)
+and `server` (Express serverless function, public on `/api/*`). The server
+service's entrypoint is `server/index.ts`, which exports the app without
+listening.
+
+Before deploying:
+
+1. Provision managed PostgreSQL (e.g. Neon, or Postgres from the Vercel
+   Marketplace) — Vercel does not host databases.
+2. Set environment variables in the project: `DATABASE_URL` (prefer the
+   provider's pooled connection string for serverless), `SESSION_SECRET`, and
+   `PUBLIC_BASE_URL` (the project's production domain, used for the QR code).
+3. Run migrations against that database once, e.g.
+   `DATABASE_URL=... npx prisma migrate deploy` from `server/`, then seed the
+   admin account with `DATABASE_URL=... ADMIN_USERNAME=... ADMIN_PASSWORD=... npx tsx prisma/seed.ts`.
+
+Caveats under serverless: rate limiting is in-memory per function instance
+(softer than a single-node deployment), and each request opens short-lived DB
+connections — use a pooled `DATABASE_URL`.
+
 ## Running the event
 
 1. Admin signs in at `/admin`.
