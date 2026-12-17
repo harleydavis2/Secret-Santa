@@ -6,3 +6,7 @@ dist/
 .DS_Store
 coverage/
 server/prisma/migrations/.keep
+.vercel
+.env*
+.vercel/
+.env*.local
