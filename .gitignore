@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.local
+*.pem
+.DS_Store
+coverage/
+server/prisma/migrations/.keep

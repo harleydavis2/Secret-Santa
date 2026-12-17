@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventStatus {
+  DRAFT
+  READY
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CLOSED
+}
+
+enum VerificationMethod {
+  EMAIL
+  MOBILE
+}
+
+model Event {
+  id        String      @id @default(uuid()) @db.Uuid
+  name      String
+  status    EventStatus @default(DRAFT)
+  createdAt DateTime    @default(now()) @map("created_at")
+  startedAt DateTime?   @map("started_at")
+  closedAt  DateTime?   @map("closed_at")
+
+  departments  Department[]
+  participants Participant[]
+  gifts        Gift[]
+  selections   Selection[]
+  auditLogs    AuditLog[]
+
+  @@map("events")
+}
+
+model Department {
+  id             String   @id @default(uuid()) @db.Uuid
+  eventId        String   @map("event_id") @db.Uuid
+  name           String
+  normalizedName String   @map("normalized_name")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participants Participant[]
+
+  @@unique([eventId, normalizedName])
+  @@map("departments")
+}
+
+model Participant {
+  id                 String             @id @default(uuid()) @db.Uuid
+  eventId            String             @map("event_id") @db.Uuid
+  departmentId       String             @map("department_id") @db.Uuid
+  name               String
+  normalizedName     String             @map("normalized_name")
+  verificationMethod VerificationMethod @map("verification_method")
+  email              String?
+  mobile             String?
+  createdAt          DateTime           @default(now()) @map("created_at")
+
+  event      Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  department Department  @relation(fields: [departmentId], references: [id])
+  gift       Gift?
+  selection  Selection?
+
+  @@unique([eventId, email])
+  @@unique([eventId, mobile])
+  @@index([eventId, normalizedName])
+  @@map("participants")
+}
+
+model Gift {
+  id                  String @id @default(uuid()) @db.Uuid
+  eventId             String @map("event_id") @db.Uuid
+  giftNumber          String @map("gift_number")
+  ownerParticipantId  String @unique @map("owner_participant_id") @db.Uuid
+
+  event   Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  owner   Participant  @relation(fields: [ownerParticipantId], references: [id], onDelete: Cascade)
+  selection Selection?
+
+  @@unique([eventId, giftNumber])
+  @@map("gifts")
+}
+
+model Selection {
+  id            String   @id @default(uuid()) @db.Uuid
+  eventId       String   @map("event_id") @db.Uuid
+  participantId String   @unique @map("participant_id") @db.Uuid
+  giftId        String   @unique @map("gift_id") @db.Uuid
+  selectedAt    DateTime @default(now()) @map("selected_at")
+
+  event       Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  gift        Gift        @relation(fields: [giftId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, participantId])
+  @@unique([eventId, giftId])
+  @@map("selections")
+}
+
+model AdminUser {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("admin_users")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String?  @map("event_id") @db.Uuid
+  actor     String
+  action    String
+  detail    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("audit_logs")
+}
